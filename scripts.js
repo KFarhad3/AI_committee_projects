@@ -217,11 +217,13 @@ function normaliseContact(raw) {
    ═══════════════════════════════════════════════════════════════ */
 
 function getFilterValues() {
+  const phoneRaw = document.getElementById('search-phone').value.trim();
   return {
-    org:   document.getElementById('search-org').value.trim().toLowerCase(),
-    phone: document.getElementById('search-phone').value.trim().replace(/\D/g, ''),
-    name:  document.getElementById('search-name').value.trim().toLowerCase(),
-    sort:  document.getElementById('sort-select').value,
+    org:      document.getElementById('search-org').value.trim().toLowerCase(),
+    phone:    phoneRaw.replace(/\D/g, ''),
+    phoneRaw: phoneRaw,
+    name:     document.getElementById('search-name').value.trim().toLowerCase(),
+    sort:     document.getElementById('sort-select').value,
   };
 }
 
@@ -286,9 +288,13 @@ function initials(c) {
 /** Wrap search term in <mark> for visual highlight */
 function highlight(text, term) {
   if (!term || !text) return escHtml(text);
-  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const re = new RegExp(`(${escaped})`, 'gi');
-  return escHtml(text).replace(re, '<mark>$1</mark>');
+  const escapedTerm = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`(${escapedTerm})`, 'gi');
+  // Split on the capturing group so we can escape each segment individually
+  return text.split(re).map((part, i) => {
+    const safe = escHtml(part);
+    return i % 2 === 1 ? `<mark>${safe}</mark>` : safe;
+  }).join('');
 }
 
 function escHtml(str) {
@@ -353,7 +359,7 @@ function renderTable(contacts, filters) {
       const color2 = getOrgColor(c.org || c.display);
 
       const phoneDisplay = c._primaryPhone
-        ? `<a href="tel:${escHtml(c._primaryPhone)}" aria-label="Call ${escHtml(c.display)}">${highlight(c._primaryPhone, filters.phone ? formatPhoneSearch(filters.phone) : '')}</a>`
+        ? `<a href="tel:${escHtml(c._primaryPhone)}" aria-label="Call ${escHtml(c.display)}">${highlight(c._primaryPhone, filters.phoneRaw || '')}</a>`
         : '<span aria-label="No phone">—</span>';
 
       const emailDisplay = c.email
@@ -417,7 +423,7 @@ function renderCards(contacts, filters) {
           <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M22 16.92v3a2 2 0 0 1-2.18 2A19.79 19.79 0 0 1 3.08 4.18 2 2 0 0 1 5.09 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L9.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>
           </svg>
-          <a href="tel:${escHtml(p)}">${highlight(p, filters.phone ? formatPhoneSearch(filters.phone) : '')}</a>
+          <a href="tel:${escHtml(p)}">${highlight(p, filters.phoneRaw || '')}</a>
         </div>`
       ).join('');
 
@@ -460,11 +466,6 @@ function renderCards(contacts, filters) {
   }
 
   return fragment;
-}
-
-/* Helper: convert stripped digits back to a loose phone search string */
-function formatPhoneSearch(digits) {
-  return digits; // highlight by digits isn't ideal but avoids false-negative misses
 }
 
 /* ── Main render ─────────────────────────────────────────────────── */
